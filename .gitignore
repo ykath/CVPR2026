@@ -1,0 +1,37 @@
+# Python caches and local environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Generated CVPR data and downloads
+/pdfs/
+*.pdf
+*.part
+/data/*.sqlite
+/data/*.sqlite-*
+
+# Scraping and translation artifacts
+/logs/
+/page.html
+/detail.html
+
+# Logs and temporary files
+*.log
+*.tmp
+*.temp
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+
+# IDE and OS metadata
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+

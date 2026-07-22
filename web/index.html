@@ -1,0 +1,213 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CVPR 2026 Paper Browser</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #18202f;
+      --muted: #667085;
+      --line: #d7dee8;
+      --panel: #ffffff;
+      --soft: #f4f7fb;
+      --accent: #2459d6;
+      --accent-soft: #eef4ff;
+      --danger: #b42318;
+      --ok: #0f766e;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", Arial, "Microsoft YaHei", sans-serif; background: var(--soft); color: var(--ink); }
+    header { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: end; padding: 20px 24px 14px; background: #fff; border-bottom: 1px solid var(--line); }
+    h1 { margin: 0; font-size: 24px; line-height: 1.2; }
+    .sub { color: var(--muted); margin-top: 5px; font-size: 13px; }
+    .tabs { display: flex; gap: 8px; }
+    button, select, input { font: inherit; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); min-height: 38px; }
+    button { padding: 0 12px; cursor: pointer; }
+    button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    main { display: grid; grid-template-columns: minmax(460px, 46%) 1fr; height: calc(100vh - 76px); }
+    aside { border-right: 1px solid var(--line); overflow: hidden; display: flex; flex-direction: column; }
+    .filters { display: grid; grid-template-columns: 1fr 120px 120px; gap: 8px; padding: 12px; background: #fff; border-bottom: 1px solid var(--line); }
+    input, select { padding: 0 10px; width: 100%; }
+    .results { overflow: auto; padding: 10px; }
+    .paper { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 10px; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+    .paper:hover { border-color: #9db7ff; }
+    .paper.active { border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); }
+    .paper h2 { font-size: 15px; margin: 0 0 8px; line-height: 1.35; }
+    .meta { font-size: 12px; color: var(--muted); line-height: 1.45; }
+    .abstract { margin-top: 8px; font-size: 13px; line-height: 1.55; color: #344054; }
+    .detail { overflow: auto; padding: 16px 18px; }
+    .detail h2 { font-size: 22px; margin: 0 0 8px; line-height: 1.25; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+    a.button { display: inline-flex; align-items: center; justify-content: center; min-height: 34px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line); color: var(--ink); text-decoration: none; background: #fff; font-size: 13px; }
+    a.button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .section { margin-top: 16px; }
+    .section h3 { margin: 0 0 8px; font-size: 15px; }
+    .section p { line-height: 1.7; margin: 0; }
+    .bilingual { display: grid; gap: 10px; }
+    .translation { padding: 12px 14px; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
+    .translation h4 { margin: 0 0 6px; font-size: 13px; color: var(--accent); }
+    .translation.english h4 { color: var(--muted); }
+    .bibtex { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; background: #f8fafc; border: 1px solid var(--line); border-radius: 10px; padding: 12px; line-height: 1.5; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip { border: 1px solid var(--line); border-radius: 999px; padding: 4px 8px; font-size: 12px; background: #fff; }
+    iframe { width: 100%; height: 82vh; min-height: 820px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+    .stats { display: none; grid-column: 1 / -1; overflow: auto; padding: 18px 24px; }
+    .stats.visible { display: block; }
+    .browser.hidden { display: none; }
+    .grid { display: grid; grid-template-columns: repeat(4, minmax(180px, 1fr)); gap: 12px; }
+    .grid.two { grid-template-columns: repeat(2, minmax(260px, 1fr)); margin-top: 12px; }
+    .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+    .card h3 { margin: 0 0 6px; font-size: 14px; color: var(--muted); }
+    .card h1 { font-size: 28px; }
+    .bar { height: 10px; background: #dbe7ff; border-radius: 8px; overflow: hidden; margin-top: 5px; }
+    .bar span { display: block; height: 100%; background: var(--accent); }
+    .pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; background: #fff; border-top: 1px solid var(--line); }
+    .empty { padding: 18px; color: var(--muted); }
+    @media (max-width: 980px) {
+      header { grid-template-columns: 1fr; }
+      main { grid-template-columns: 1fr; height: auto; }
+      aside { min-height: 48vh; border-right: 0; border-bottom: 1px solid var(--line); }
+      .filters { grid-template-columns: 1fr; }
+      .grid, .grid.two { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>CVPR 2026 Paper Browser</h1>
+      <div class="sub" id="status">正在加载数据库...</div>
+    </div>
+    <div class="tabs">
+      <button id="browseTab" class="active">浏览</button>
+      <button id="statsTab">统计</button>
+    </div>
+  </header>
+  <main id="browser" class="browser">
+    <aside>
+      <div class="filters">
+        <input id="query" placeholder="搜索标题、作者、英文/中文摘要">
+        <select id="pageSize"><option>30</option><option>50</option><option>100</option><option>150</option></select>
+        <select id="localOnly"><option value="">全部 PDF</option><option value="1">仅本地 PDF</option></select>
+      </div>
+      <div id="results" class="results"></div>
+      <div class="pager">
+        <button id="prevPage">上一页</button>
+        <span class="meta" id="pageInfo"></span>
+        <button id="nextPage">下一页</button>
+      </div>
+    </aside>
+    <section id="detail" class="detail"></section>
+  </main>
+  <section id="stats" class="stats"></section>
+  <script>
+    const state = { rows: [], selected: null, total: 0, offset: 0, limit: 30 };
+    const $ = id => document.getElementById(id);
+    const esc = text => String(text ?? "").replace(/[&<>'"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;","\"":"&quot;"}[c]));
+    const clip = (text, n) => text && text.length > n ? `${text.slice(0, n)}...` : (text || "");
+    const pdfPath = row => row.local_pdf_path ? `/${row.local_pdf_path.replaceAll("\\", "/")}` : row.pdf_url;
+
+    async function api(path) {
+      const response = await fetch(path);
+      if (!response.ok) throw new Error(await response.text());
+      return response.json();
+    }
+
+    async function search(reset = true) {
+      if (reset) state.offset = 0;
+      state.limit = Number($("pageSize").value || 30);
+      const params = new URLSearchParams({ q: $("query").value, limit: state.limit, offset: state.offset, local: $("localOnly").value });
+      const data = await api(`/api/papers?${params}`);
+      state.rows = data.rows;
+      state.total = data.total;
+      $("status").textContent = `共 ${data.total} 篇匹配，当前显示 ${data.rows.length} 篇；本地 PDF ${data.stats.downloaded}/${data.stats.pdf_urls}；中文摘要 ${data.stats.translated}/${data.stats.papers}`;
+      renderResults();
+      renderPager();
+      if (data.rows.length) selectPaper(data.rows[0].id);
+      else $("detail").innerHTML = '<div class="empty">没有找到匹配论文。</div>';
+    }
+
+    function renderResults() {
+      $("results").innerHTML = state.rows.map(row => {
+        const preview = row.abstract_zh || row.abstract || "";
+        return `
+          <article class="paper ${state.selected === row.id ? "active" : ""}" onclick="selectPaper(${row.id})">
+            <h2>${row.id}. ${esc(row.title)}</h2>
+            <div class="meta">${esc(row.authors)}</div>
+            <div class="meta">${row.local_pdf_path ? "PDF 已下载" : "PDF 未下载"}${row.abstract_zh ? " | 中文摘要已翻译" : ""}</div>
+            <div class="abstract">${esc(clip(preview, 260))}</div>
+          </article>`;
+      }).join("");
+    }
+
+    function renderPager() {
+      const page = Math.floor(state.offset / state.limit) + 1;
+      const pages = Math.max(1, Math.ceil(state.total / state.limit));
+      $("pageInfo").textContent = `第 ${page} / ${pages} 页`;
+      $("prevPage").disabled = state.offset <= 0;
+      $("nextPage").disabled = state.offset + state.limit >= state.total;
+    }
+
+    async function selectPaper(id) {
+      state.selected = id;
+      renderResults();
+      const row = await api(`/api/paper?id=${id}`);
+      const src = pdfPath(row);
+      $("detail").innerHTML = `
+        <h2>${esc(row.title)}</h2>
+        <div class="meta">${esc(row.authors)}</div>
+        <div class="meta">${esc(row.conference || "")} ${esc(row.publication_date || "")} ${esc(row.first_page || "")}-${esc(row.last_page || "")}</div>
+        <div class="toolbar">
+          ${row.local_pdf_path ? `<a class="button primary" href="${src}" target="_blank">本地 PDF</a>` : ""}
+          ${row.pdf_url ? `<a class="button" href="${esc(row.pdf_url)}" target="_blank">远程 PDF</a>` : ""}
+          ${row.detail_url ? `<a class="button" href="${esc(row.detail_url)}" target="_blank">OpenAccess</a>` : ""}
+          ${row.supp_url ? `<a class="button" href="${esc(row.supp_url)}" target="_blank">Supplemental</a>` : ""}
+          ${row.arxiv_url ? `<a class="button" href="${esc(row.arxiv_url)}" target="_blank">arXiv</a>` : ""}
+        </div>
+        <div class="section">
+          <h3>摘要</h3>
+          <div class="bilingual">
+            ${row.abstract_zh ? `<div class="translation"><h4>中文摘要</h4><p>${esc(row.abstract_zh)}</p></div>` : ""}
+            <div class="translation english"><h4>English Abstract</h4><p>${esc(row.abstract || "No abstract")}</p></div>
+          </div>
+        </div>
+        ${row.bibtex ? `<div class="section"><h3>BibTeX</h3><pre class="bibtex">${esc(row.bibtex)}</pre></div>` : ""}
+        ${src ? `<div class="section"><h3>PDF 查看</h3><iframe src="${src}"></iframe></div>` : ""}
+      `;
+    }
+
+    async function renderStats() {
+      const data = await api("/api/stats");
+      const maxWord = Math.max(...data.topWords.map(d => d.count), 1);
+      $("stats").innerHTML = `
+        <div class="grid">
+          <div class="card"><h3>论文总数</h3><h1>${data.totals.papers}</h1></div>
+          <div class="card"><h3>本地 PDF</h3><h1>${data.totals.downloaded}</h1></div>
+          <div class="card"><h3>中文摘要</h3><h1>${data.totals.translated}</h1></div>
+          <div class="card"><h3>补充材料</h3><h1>${data.totals.supplemental}</h1></div>
+        </div>
+        <div class="grid two">
+          <div class="card"><h3>标题高频词</h3>${data.topWords.map(d => `<p>${esc(d.word)} <b>${d.count}</b></p><div class="bar"><span style="width:${d.count / maxWord * 100}%"></span></div>`).join("")}</div>
+          <div class="card"><h3>数据完整度</h3>
+            <p>PDF 链接：${data.totals.pdf_urls}</p>
+            <p>英文摘要：${data.totals.abstracts}</p>
+            <p>中文摘要：${data.totals.translated}</p>
+            <p>本地 PDF：${data.totals.downloaded}</p>
+          </div>
+        </div>`;
+    }
+
+    $("query").addEventListener("input", () => { clearTimeout(window.searchTimer); window.searchTimer = setTimeout(() => search(true), 250); });
+    $("pageSize").addEventListener("change", () => search(true));
+    $("localOnly").addEventListener("change", () => search(true));
+    $("prevPage").onclick = () => { state.offset = Math.max(0, state.offset - state.limit); search(false); };
+    $("nextPage").onclick = () => { if (state.offset + state.limit < state.total) state.offset += state.limit; search(false); };
+    $("browseTab").onclick = () => { $("browseTab").classList.add("active"); $("statsTab").classList.remove("active"); $("browser").classList.remove("hidden"); $("stats").classList.remove("visible"); };
+    $("statsTab").onclick = async () => { $("statsTab").classList.add("active"); $("browseTab").classList.remove("active"); $("browser").classList.add("hidden"); $("stats").classList.add("visible"); await renderStats(); };
+
+    search(true).catch(error => { $("status").textContent = error.message; });
+  </script>
+</body>
+</html>
