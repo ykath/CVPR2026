@@ -9,6 +9,7 @@ venv/
 *.pdf
 *.part
 /data/*.sqlite
+!/data/cvpr2026.sqlite
 /data/*.sqlite-*
 
 # Scraping and translation artifacts
@@ -34,4 +35,3 @@ venv/
 .idea/
 .DS_Store
 Thumbs.db
-
