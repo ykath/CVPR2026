@@ -125,6 +125,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def api_papers(self, connection: sqlite3.Connection, query: dict[str, list[str]]) -> None:
         q = query.get("q", [""])[0].strip()
+        keywords = list(dict.fromkeys(q.split()))
         local_only = query.get("local", [""])[0].strip() == "1"
         limit = min(max(int(query.get("limit", ["30"])[0] or 30), 1), 200)
         offset = max(int(query.get("offset", ["0"])[0] or 0), 0)
@@ -132,8 +133,8 @@ class Handler(BaseHTTPRequestHandler):
 
         clauses: list[str] = []
         params: list[Any] = []
-        if q:
-            like = f"%{q}%"
+        for keyword in keywords:
+            like = f"%{keyword}%"
             zh_clause = " OR abstract_zh LIKE ?" if has_abstract_zh else ""
             clauses.append(f"(title LIKE ? OR authors LIKE ? OR abstract LIKE ?{zh_clause})")
             params.extend([like, like, like])

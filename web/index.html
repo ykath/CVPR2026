@@ -16,6 +16,7 @@
       --accent-soft: #eef4ff;
       --danger: #b42318;
       --ok: #0f766e;
+      --mark: #fff0a6;
     }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: "Segoe UI", Arial, "Microsoft YaHei", sans-serif; background: var(--soft); color: var(--ink); }
@@ -39,6 +40,11 @@
     .abstract { margin-top: 8px; font-size: 13px; line-height: 1.55; color: #344054; }
     .detail { overflow: auto; padding: 16px 18px; }
     .detail h2 { font-size: 22px; margin: 0 0 8px; line-height: 1.25; }
+    .detail-tabs { display: flex; gap: 6px; margin: 16px 0 0; border-bottom: 1px solid var(--line); }
+    .detail-tab { border: 0; border-radius: 8px 8px 0 0; background: transparent; color: var(--muted); }
+    .detail-tab.active { color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 -2px 0 var(--accent); }
+    .detail-panel { display: none; padding-top: 2px; }
+    .detail-panel.active { display: block; }
     .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
     a.button { display: inline-flex; align-items: center; justify-content: center; min-height: 34px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line); color: var(--ink); text-decoration: none; background: #fff; font-size: 13px; }
     a.button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
@@ -63,13 +69,21 @@
     .card h1 { font-size: 28px; }
     .bar { height: 10px; background: #dbe7ff; border-radius: 8px; overflow: hidden; margin-top: 5px; }
     .bar span { display: block; height: 100%; background: var(--accent); }
-    .pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; background: #fff; border-top: 1px solid var(--line); }
+    .pager { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: #fff; border-bottom: 1px solid var(--line); }
+    .page-numbers { display: flex; align-items: center; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
+    .page-number { min-width: 34px; padding: 0 8px; }
+    .page-number.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .page-ellipsis { padding: 0 2px; color: var(--muted); }
+    .pager .meta { margin-left: auto; white-space: nowrap; }
+    mark { padding: 0 2px; border-radius: 3px; background: var(--mark); color: inherit; }
     .empty { padding: 18px; color: var(--muted); }
     @media (max-width: 980px) {
       header { grid-template-columns: 1fr; }
       main { grid-template-columns: 1fr; height: auto; }
       aside { min-height: 48vh; border-right: 0; border-bottom: 1px solid var(--line); }
       .filters { grid-template-columns: 1fr; }
+      .pager { flex-wrap: wrap; }
+      .pager .meta { width: 100%; margin-left: 0; }
       .grid, .grid.two { grid-template-columns: 1fr; }
     }
   </style>
@@ -88,26 +102,44 @@
   <main id="browser" class="browser">
     <aside>
       <div class="filters">
-        <input id="query" placeholder="搜索标题、作者、英文/中文摘要">
+        <input id="query" placeholder="搜索标题、作者、摘要；多个关键词以空格分隔">
         <select id="pageSize"><option>30</option><option>50</option><option>100</option><option>150</option></select>
         <select id="localOnly"><option value="">全部 PDF</option><option value="1">仅本地 PDF</option></select>
       </div>
-      <div id="results" class="results"></div>
       <div class="pager">
         <button id="prevPage">上一页</button>
+        <div id="pageNumbers" class="page-numbers"></div>
         <span class="meta" id="pageInfo"></span>
         <button id="nextPage">下一页</button>
       </div>
+      <div id="results" class="results"></div>
     </aside>
     <section id="detail" class="detail"></section>
   </main>
   <section id="stats" class="stats"></section>
   <script>
-    const state = { rows: [], selected: null, total: 0, offset: 0, limit: 30 };
+    const state = { rows: [], selected: null, total: 0, offset: 0, limit: 30, detailTab: "abstract" };
     const $ = id => document.getElementById(id);
     const esc = text => String(text ?? "").replace(/[&<>'"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;","\"":"&quot;"}[c]));
     const clip = (text, n) => text && text.length > n ? `${text.slice(0, n)}...` : (text || "");
     const pdfPath = row => row.local_pdf_path ? `/${row.local_pdf_path.replaceAll("\\", "/")}` : row.pdf_url;
+    const searchTerms = () => [...new Map($("query").value.trim().split(/\s+/u).filter(Boolean).map(term => [term.toLocaleLowerCase(), term])).values()];
+    const regexEsc = text => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+    function highlight(text) {
+      const source = String(text ?? "");
+      const terms = searchTerms().sort((a, b) => b.length - a.length);
+      if (!source || !terms.length) return esc(source);
+      const pattern = new RegExp(terms.map(regexEsc).join("|"), "giu");
+      let html = "";
+      let last = 0;
+      for (const match of source.matchAll(pattern)) {
+        html += esc(source.slice(last, match.index));
+        html += `<mark>${esc(match[0])}</mark>`;
+        last = match.index + match[0].length;
+      }
+      return html + esc(source.slice(last));
+    }
 
     async function api(path) {
       const response = await fetch(path);
@@ -134,10 +166,10 @@
         const preview = row.abstract_zh || row.abstract || "";
         return `
           <article class="paper ${state.selected === row.id ? "active" : ""}" onclick="selectPaper(${row.id})">
-            <h2>${row.id}. ${esc(row.title)}</h2>
-            <div class="meta">${esc(row.authors)}</div>
+            <h2>${row.id}. ${highlight(row.title)}</h2>
+            <div class="meta">${highlight(row.authors)}</div>
             <div class="meta">${row.local_pdf_path ? "PDF 已下载" : "PDF 未下载"}${row.abstract_zh ? " | 中文摘要已翻译" : ""}</div>
-            <div class="abstract">${esc(clip(preview, 260))}</div>
+            <div class="abstract">${highlight(clip(preview, 260))}</div>
           </article>`;
       }).join("");
     }
@@ -148,34 +180,72 @@
       $("pageInfo").textContent = `第 ${page} / ${pages} 页`;
       $("prevPage").disabled = state.offset <= 0;
       $("nextPage").disabled = state.offset + state.limit >= state.total;
+      const visible = new Set([1, 2, 3, 4, pages - 1, pages]);
+      for (let number = page - 2; number <= page + 2; number += 1) visible.add(number);
+      const pageList = [...visible].filter(number => number >= 1 && number <= pages).sort((a, b) => a - b);
+      const items = [];
+      let previous = 0;
+      for (const number of pageList) {
+        if (previous && number - previous > 1) items.push('<span class="page-ellipsis">…</span>');
+        items.push(`<button class="page-number ${number === page ? "active" : ""}" onclick="goToPage(${number})" ${number === page ? 'aria-current="page"' : ""}>${number}</button>`);
+        previous = number;
+      }
+      $("pageNumbers").innerHTML = items.join("");
+    }
+
+    function goToPage(page) {
+      state.offset = (page - 1) * state.limit;
+      search(false);
     }
 
     async function selectPaper(id) {
       state.selected = id;
+      state.detailTab = "abstract";
       renderResults();
       const row = await api(`/api/paper?id=${id}`);
       const src = pdfPath(row);
       $("detail").innerHTML = `
-        <h2>${esc(row.title)}</h2>
-        <div class="meta">${esc(row.authors)}</div>
+        <h2>${highlight(row.title)}</h2>
+        <div class="meta">${highlight(row.authors)}</div>
         <div class="meta">${esc(row.conference || "")} ${esc(row.publication_date || "")} ${esc(row.first_page || "")}-${esc(row.last_page || "")}</div>
         <div class="toolbar">
-          ${row.local_pdf_path ? `<a class="button primary" href="${src}" target="_blank">本地 PDF</a>` : ""}
-          ${row.pdf_url ? `<a class="button" href="${esc(row.pdf_url)}" target="_blank">远程 PDF</a>` : ""}
-          ${row.detail_url ? `<a class="button" href="${esc(row.detail_url)}" target="_blank">OpenAccess</a>` : ""}
-          ${row.supp_url ? `<a class="button" href="${esc(row.supp_url)}" target="_blank">Supplemental</a>` : ""}
-          ${row.arxiv_url ? `<a class="button" href="${esc(row.arxiv_url)}" target="_blank">arXiv</a>` : ""}
+          ${row.local_pdf_path ? `<a class="button primary" href="${esc(src)}" target="_blank" rel="noopener">本地 PDF</a>` : ""}
+          ${row.pdf_url ? `<a class="button" href="${esc(row.pdf_url)}" target="_blank" rel="noopener">远程 PDF</a>` : ""}
+          ${row.detail_url ? `<a class="button" href="${esc(row.detail_url)}" target="_blank" rel="noopener">OpenAccess</a>` : ""}
+          ${row.supp_url ? `<a class="button" href="${esc(row.supp_url)}" target="_blank" rel="noopener">Supplemental</a>` : ""}
+          ${row.arxiv_url ? `<a class="button" href="${esc(row.arxiv_url)}" target="_blank" rel="noopener">arXiv</a>` : ""}
         </div>
-        <div class="section">
-          <h3>摘要</h3>
-          <div class="bilingual">
-            ${row.abstract_zh ? `<div class="translation"><h4>中文摘要</h4><p>${esc(row.abstract_zh)}</p></div>` : ""}
-            <div class="translation english"><h4>English Abstract</h4><p>${esc(row.abstract || "No abstract")}</p></div>
+        <div class="detail-tabs" role="tablist" aria-label="论文内容">
+          <button id="abstractTab" class="detail-tab active" role="tab" aria-selected="true" onclick="switchDetailTab('abstract')">中英文摘要</button>
+          <button id="pdfTab" class="detail-tab" role="tab" aria-selected="false" onclick="switchDetailTab('pdf')">PDF 论文</button>
+        </div>
+        <div id="abstractPanel" class="detail-panel active" role="tabpanel">
+          <div class="section">
+            <h3>摘要</h3>
+            <div class="bilingual">
+              ${row.abstract_zh ? `<div class="translation"><h4>中文摘要</h4><p>${highlight(row.abstract_zh)}</p></div>` : ""}
+              <div class="translation english"><h4>English Abstract</h4><p>${highlight(row.abstract || "No abstract")}</p></div>
+            </div>
           </div>
+          ${row.bibtex ? `<div class="section"><h3>BibTeX</h3><pre class="bibtex">${esc(row.bibtex)}</pre></div>` : ""}
         </div>
-        ${row.bibtex ? `<div class="section"><h3>BibTeX</h3><pre class="bibtex">${esc(row.bibtex)}</pre></div>` : ""}
-        ${src ? `<div class="section"><h3>PDF 查看</h3><iframe src="${src}"></iframe></div>` : ""}
+        <div id="pdfPanel" class="detail-panel" role="tabpanel">
+          ${src ? `<div class="section"><iframe id="pdfFrame" data-src="${esc(src)}" title="${esc(row.title)}"></iframe></div>` : '<div class="empty">该论文暂无可用 PDF。</div>'}
+        </div>
       `;
+    }
+
+    function switchDetailTab(tab) {
+      state.detailTab = tab;
+      const showPdf = tab === "pdf";
+      $("abstractTab").classList.toggle("active", !showPdf);
+      $("pdfTab").classList.toggle("active", showPdf);
+      $("abstractPanel").classList.toggle("active", !showPdf);
+      $("pdfPanel").classList.toggle("active", showPdf);
+      $("abstractTab").setAttribute("aria-selected", String(!showPdf));
+      $("pdfTab").setAttribute("aria-selected", String(showPdf));
+      const frame = $("pdfFrame");
+      if (showPdf && frame && !frame.getAttribute("src")) frame.setAttribute("src", frame.dataset.src);
     }
 
     async function renderStats() {
